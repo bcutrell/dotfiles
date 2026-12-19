@@ -35,7 +35,11 @@ fi
 if command -v fzf >/dev/null 2>&1; then
     _fb=$(command -v fzf)
     [ "$_bcache/fzf.bash" -nt "$_fb" ] || fzf --bash > "$_bcache/fzf.bash" 2>/dev/null
-    [ -s "$_bcache/fzf.bash" ] && . "$_bcache/fzf.bash"
+    # apt's fzf predates --bash; fall back to the key bindings it ships.
+    if [ -s "$_bcache/fzf.bash" ]; then . "$_bcache/fzf.bash"
+    elif [ -f /usr/share/doc/fzf/examples/key-bindings.bash ]; then
+        . /usr/share/doc/fzf/examples/key-bindings.bash
+    fi
     # h: pick a history entry; it is pushed onto history, press Up to recall.
     h() {
         local cmd

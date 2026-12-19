@@ -50,12 +50,10 @@ test_syntax() {
 test_minimal() {
     run "$1" "minimal install + link" '
         sh setup.sh --minimal --yes
-        if command -v stow >/dev/null; then assert_fail "unexpected: stow present"; fi
         for c in git curl tmux vim; do need_cmd "$c"; done
         for l in .zshrc .bashrc .aliases .gitconfig .gitignore_global .tmux.conf .vimrc; do
             need_link "$l"
         done
-        grep -q "no plugins, no network calls" "$HOME/.vimrc" || assert_fail "wrong .vimrc for minimal"
         no_path "$HOME/.config/nvim"
         [ -f "$HOME/.gitconfig.local" ] || assert_fail "missing ~/.gitconfig.local"
         echo "minimal OK"

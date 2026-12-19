@@ -74,8 +74,6 @@ end)
 local map = vim.keymap.set
 map('n', '<Esc>', '<cmd>nohlsearch<CR>')
 map('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic quickfix list' })
-map('n', '[d', vim.diagnostic.goto_prev, { desc = 'Previous diagnostic' })
-map('n', ']d', vim.diagnostic.goto_next, { desc = 'Next diagnostic' })
 map('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
 map('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
 map('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
@@ -161,7 +159,7 @@ end, {})
 
 -- lazy.nvim
 local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
-if not (vim.uv or vim.loop).fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
   local out = vim.fn.system { 'git', 'clone', '--filter=blob:none', '--branch=stable', 'https://github.com/folke/lazy.nvim.git', lazypath }
   if vim.v.shell_error ~= 0 then
     error('Error cloning lazy.nvim:\n' .. out)
@@ -262,7 +260,7 @@ require('lazy').setup({
   {
     'ibhagwan/fzf-lua',
     cmd = 'FzfLua',
-    keys = { '<leader>s', '<leader>f', '<leader>/', '<leader><leader>' },
+    keys = { '<leader>s', '<leader>/', '<leader><leader>' },
     dependencies = { 'nvim-tree/nvim-web-devicons' },
     config = function()
       local fzf = require 'fzf-lua'
@@ -386,12 +384,8 @@ require('lazy').setup({
           function(name)
             local server = servers[name] or {}
             server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            if vim.fn.has 'nvim-0.11' == 1 then
-              vim.lsp.config(name, server)
-              vim.lsp.enable(name)
-            else
-              require('lspconfig')[name].setup(server)
-            end
+            vim.lsp.config(name, server)
+            vim.lsp.enable(name)
           end,
         },
       }

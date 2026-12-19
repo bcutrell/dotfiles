@@ -1,7 +1,7 @@
 # dotfiles
 
 Shell, git, tmux, vim and Neovim config for macOS and Debian/Ubuntu. Two POSIX
-`sh` scripts, no dependencies, no stow.
+`sh` scripts, no dependencies.
 
 ## Setup
 
@@ -11,13 +11,14 @@ Shell, git, tmux, vim and Neovim config for macOS and Debian/Ubuntu. Two POSIX
 git clone https://github.com/bcutrell/dotfiles.git ~/dotfiles
 cd ~/dotfiles
 sh setup.sh --full       # workstation: Neovim + LSP, Node, fzf, ripgrep, starship
-sh setup.sh --minimal    # VM/server: git, curl, tmux, screen, plugin-free vim
+sh setup.sh --minimal    # VM/server: git, curl, tmux, screen, vim
 exec $SHELL
 ```
 
-On a full install, open `nvim` once: lazy.nvim installs plugins and Mason
-installs the language servers. Then run `:checkhealth`. The first `vim` launch
-installs its plugins too.
+With a tier flag, the only prompts are your git name and email on the first
+run, and whether to install Homebrew if a Mac lacks it. On a full install, open
+`nvim` once: lazy.nvim installs plugins and Mason installs the language
+servers. Then run `:checkhealth`.
 
 ### Existing machine
 
@@ -27,12 +28,8 @@ sh setup.sh --full       # or --minimal; installs anything missing, fixes links
 exec $SHELL
 ```
 
-Then bring editor plugins in line with the config:
-
-- nvim: `:Lazy sync` (installs, updates and removes plugins)
-- vim, full tier: `:PlugClean` then `:PlugUpdate`
-
-The starship and fzf init caches rebuild on their own.
+Then run `:Lazy sync` in nvim to install, update and remove plugins. The
+starship and fzf init caches rebuild on their own.
 
 | Flag | Does |
 |---|---|
@@ -57,8 +54,7 @@ git clone https://github.com/bcutrell/dotfiles.git ~/dotfiles
 cd ~/dotfiles && sh setup.sh --full
 ```
 
-Old stow links are recognised by `unlink`. If the old checkout is already
-gone, skip the first line.
+If the old checkout is already gone, skip the first line.
 
 ### What gets linked
 
@@ -69,8 +65,7 @@ gone, skip the first line.
 | `shell/.zshrc`, `.bashrc`, `.aliases` | `~/` | both |
 | `git/.gitconfig`, `.gitignore_global` | `~/` | both |
 | `tmux/.tmux.conf` | `~/.tmux.conf` | both |
-| `vim-light/.vimrc` | `~/.vimrc` | minimal |
-| `vim/.vimrc` | `~/.vimrc` | full |
+| `vim/.vimrc` | `~/.vimrc` | both |
 | `nvim/.config/nvim` | `~/.config/nvim` | full |
 | `config/.config/starship.toml` | `~/.config/starship.toml` | full |
 
@@ -79,7 +74,6 @@ gone, skip the first line.
 ```bash
 sh clean.sh doctor    # same as setup.sh --check
 sh clean.sh cache     # pip, npm, brew, go, nvim plugins/LSPs, shell init caches, old backups
-sh clean.sh brew      # uninstall Homebrew/Linuxbrew, strip brew shellenv from rc files
 sh clean.sh unlink    # remove symlinks, offer to restore the newest backup
 sh clean.sh all       # cache, then unlink
 ```
@@ -99,7 +93,7 @@ Linux is tested in Docker; macOS by hand.
 ## Shells
 
 `.zshrc` and `.bashrc` source `shell/.aliases`, which holds the shared
-environment (PATH, EDITOR, LANG, fzf defaults) and aliases. Every optional tool
+environment (PATH including Homebrew, EDITOR, LANG, fzf defaults) and aliases. Every optional tool
 is guarded, so a bare box starts silently. starship and fzf init scripts are
 cached under `~/.cache/{zsh,bash}` and regenerated when the binary changes.
 `h` fuzzy-picks a history entry. The prompt shows directory, git branch/status and an
@@ -107,10 +101,9 @@ active Python venv; see `starship.toml` for why it stops there.
 
 ## Vim
 
-`vim/base.vim` holds the settings both tiers share, including the built-in
-`habamax` colorscheme; `vim-light/.vimrc` adds nothing. `vim/.vimrc` adds vim-plug, tokyonight,
-fzf, NERDTree, ALE, fugitive and lightline (`,f`/`,t` files, `,b` buffers,
-`,r` grep, `,d` tree). ALE lints on save and on leaving insert mode, not while typing.
+`vim/.vimrc` is the same on both tiers: no plugins, no network calls, the
+built-in `habamax` colorscheme, and the shared clipboard below. Neovim is the
+full editor.
 
 ## Neovim
 
@@ -140,10 +133,10 @@ Default `Ctrl-b` prefix, vi copy mode, windows numbered from 1, mouse off.
 
 ## Colors
 
-tmux, vim and nvim use truecolor (tokyonight) only when `COLORTERM` is
+tmux and nvim use truecolor (tokyonight) only when `COLORTERM` is
 `truecolor` or `24bit`, which iTerm2, Ghostty, WezTerm and Alacritty set.
-Otherwise vim and nvim fall back to the 256-color `habamax` (Terminal.app, most
-ssh sessions). ssh does not forward
+Otherwise nvim falls back to the 256-color `habamax` that vim always uses
+(Terminal.app, most ssh sessions). ssh does not forward
 `COLORTERM`; to keep truecolor on a remote box, add `SendEnv COLORTERM` to
 `~/.ssh/config` and `AcceptEnv COLORTERM` to the server's `sshd_config`.
 Restart the tmux server (`tmux kill-server`) after changing terminals.

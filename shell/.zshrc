@@ -31,8 +31,12 @@ else
 fi
 
 if (( $+commands[fzf] )); then
-    [[ $_zcache/fzf.zsh -nt $commands[fzf] ]] || fzf --zsh > $_zcache/fzf.zsh
-    source $_zcache/fzf.zsh
+    [[ $_zcache/fzf.zsh -nt $commands[fzf] ]] || fzf --zsh > $_zcache/fzf.zsh 2>/dev/null
+    # apt's fzf predates --zsh; fall back to the key bindings it ships.
+    if [[ -s $_zcache/fzf.zsh ]]; then source $_zcache/fzf.zsh
+    elif [[ -f /usr/share/doc/fzf/examples/key-bindings.zsh ]]; then
+        source /usr/share/doc/fzf/examples/key-bindings.zsh
+    fi
     # h: pick a history entry onto the prompt without running it.
     h() {
         zmodload -F zsh/parameter p:history 2>/dev/null

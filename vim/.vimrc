@@ -1,63 +1,61 @@
-execute 'source' fnameescape(fnamemodify(resolve(expand('<sfile>:p')), ':h') . '/base.vim')
+" Plain vim for both tiers: no plugins, no network calls. Neovim is the full editor.
+set nocompatible
+filetype plugin indent on
+syntax enable
+set encoding=utf-8
+set fileencoding=utf-8
 
-let data_dir = has('nvim') ? stdpath('data') . '/site' : '~/.vim'
-if empty(glob(data_dir . '/autoload/plug.vim'))
-  silent execute '!curl -fLo '.data_dir.'/autoload/plug.vim --create-dirs  https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim'
-  autocmd VimEnter * PlugInstall --sync | source $MYVIMRC
+set background=dark
+silent! colorscheme habamax
+
+set number relativenumber ruler cursorline showcmd
+set wildmenu wildmode=longest:full,full
+set laststatus=2 scrolloff=8 signcolumn=yes
+set hidden nobackup nowritebackup
+set autoindent smartindent expandtab smarttab
+set tabstop=2 softtabstop=2 shiftwidth=2
+set ignorecase smartcase hlsearch incsearch
+set splitbelow splitright
+set undofile undodir=~/.vim/undodir
+silent! call mkdir(expand('~/.vim/undodir'), 'p')
+
+let mapleader = ' '
+nnoremap <Esc> :nohlsearch<CR>
+nnoremap <C-J> <C-W>j
+nnoremap <C-K> <C-W>k
+nnoremap <C-L> <C-W>l
+nnoremap <C-H> <C-W>h
+
+augroup base
+  autocmd!
+  autocmd FileType gitcommit setlocal spell textwidth=72
+  autocmd FileType * setlocal formatoptions-=c formatoptions-=r formatoptions-=o
+augroup END
+
+" Clipboard: yanks go to the tmux buffer (which forwards via OSC 52), or
+" straight to the terminal via OSC 52 outside tmux. ,p / ,P paste the tmux buffer.
+if exists('##TextYankPost') && !has('gui_running')
+  function! s:ShareYank(text) abort
+    if !empty($TMUX)
+      call system('tmux load-buffer -w -', a:text)
+    elseif strlen(a:text) <= 74994
+      let l:b64 = substitute(system('base64 | tr -d "\n"', a:text), '\n', '', 'g')
+      silent! call writefile(["\e]52;c;" . l:b64 . "\a"], '/dev/tty', 'b')
+    endif
+  endfunction
+  augroup ShareYank
+    autocmd!
+    autocmd TextYankPost *
+          \ if v:event.operator ==# 'y' && v:event.regname ==# '' |
+          \   call s:ShareYank(join(v:event.regcontents, "\n")) |
+          \ endif
+  augroup END
+  if !empty($TMUX)
+    function! s:PasteTmux(how) abort
+      let @" = system('tmux save-buffer - 2>/dev/null')
+      execute 'normal! ' . a:how
+    endfunction
+    nnoremap <silent> ,p :call <SID>PasteTmux('p')<CR>
+    nnoremap <silent> ,P :call <SID>PasteTmux('P')<CR>
+  endif
 endif
-
-call plug#begin('~/.vim/plugged')
-Plug 'preservim/nerdtree', { 'on': ['NERDTreeToggle', 'NERDTreeFind'] }
-Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
-Plug 'junegunn/fzf.vim'
-Plug 'tpope/vim-fugitive'
-Plug 'preservim/tagbar', { 'on': 'TagbarToggle' }
-Plug 'dense-analysis/ale'
-Plug 'tpope/vim-surround'
-Plug 'tpope/vim-commentary'
-Plug 'itchyny/lightline.vim'
-Plug 'ghifarit53/tokyonight-vim'
-call plug#end()
-
-set cmdheight=2 updatetime=300 shortmess+=c noshowmode
-
-" tokyonight needs truecolor; otherwise keep base.vim's habamax.
-if $COLORTERM =~# '^\(truecolor\|24bit\)$' && has('termguicolors')
-  set termguicolors
-  let g:tokyonight_style = 'night'
-  let g:tokyonight_enable_italic = 1
-  silent! colorscheme tokyonight
-endif
-
-let g:NERDTreeShowHidden = 1
-let g:NERDTreeMinimalUI = 1
-nmap ,d :NERDTreeFind<CR>
-autocmd BufEnter * if tabpagenr('$') == 1 && winnr('$') == 1 && exists('b:NERDTree') && b:NERDTree.isTabTree() | quit | endif
-
-nmap ,t :Files<CR>
-nmap ,b :Buffers<CR>
-nmap ,m :TagbarToggle<CR>
-nmap ,f :Files<CR>
-nmap ,g :GFiles<CR>
-nmap ,r :Rg<CR>
-
-let g:lightline = {
-      \ 'colorscheme': get(g:, 'colors_name', '') ==# 'tokyonight' ? 'tokyonight' : 'default',
-      \ 'active': { 'left': [ [ 'mode', 'paste' ], [ 'gitbranch', 'readonly', 'filename', 'modified' ] ] },
-      \ 'component_function': { 'gitbranch': 'FugitiveHead' },
-      \ }
-
-" Lint on open, save and leaving insert; never while typing.
-let g:ale_lint_on_text_changed = 'never'
-let g:ale_lint_on_insert_leave = 1
-let g:ale_linters = { 'python': ['flake8'], 'javascript': ['eslint'] }
-let g:ale_fixers = {
-      \ '*': ['remove_trailing_lines', 'trim_whitespace'],
-      \ 'python': ['black'],
-      \ 'javascript': ['prettier'],
-      \ }
-let g:ale_fix_on_save = 1
-
-let g:termdebug_popup = 0
-let g:termdebug_wide = 163
-packadd termdebug

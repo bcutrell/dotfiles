@@ -73,8 +73,7 @@ both     shell/.aliases                .aliases
 both     git/.gitconfig                .gitconfig
 both     git/.gitignore_global         .gitignore_global
 both     tmux/.tmux.conf               .tmux.conf
-minimal  vim-light/.vimrc              .vimrc
-full     vim/.vimrc                    .vimrc
+both     vim/.vimrc                    .vimrc
 full     nvim/.config/nvim             .config/nvim
 full     config/.config/starship.toml  .config/starship.toml
 EOF
@@ -83,12 +82,4 @@ EOF
 BACKUP_ROOT="$HOME/.dotfiles_backup"
 
 # is_our_link <$HOME-relative dst> <repo-relative src>; needs $REPO.
-is_our_link() { [ -L "$HOME/$1" ] && [ "$(resolve_link "$HOME/$1")" = "$REPO/$2" ]; }
-
-# resolve_link <symlink> -> absolute target (old stow links are relative).
-resolve_link() {
-    _t=$(readlink "$1") || return 1
-    case "$_t" in /*) printf '%s' "$_t"; return 0 ;; esac
-    _d=$(CDPATH='' cd -- "$(dirname -- "$1")/$(dirname -- "$_t")" 2>/dev/null && pwd) || return 1
-    printf '%s/%s' "$_d" "$(basename -- "$_t")"
-}
+is_our_link() { [ -L "$HOME/$1" ] && [ "$(readlink "$HOME/$1")" = "$REPO/$2" ]; }

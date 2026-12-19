@@ -6,14 +6,16 @@ REPO=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 cd "$REPO"
 . "$REPO/lib.sh"
 
-TIER=''; ASSUME_YES=0; CHECK_ONLY=0; DO_PKGS=1; DO_LINK=1
+TIER=''; ASSUME_YES=0; CHECK_ONLY=0; DO_PKGS=1
 OS=$(os); ARCH=$(arch)
+# Apple Silicon Homebrew is not on PATH until the dotfiles are linked.
+[ "$OS" != macos ] || PATH="/opt/homebrew/bin:$PATH"
 
 usage() {
     cat <<'EOF'
 Usage: sh setup.sh [options]
 
-  --minimal   VMs, weak boxes, servers: git, curl, tmux, screen, vim (no plugins).
+  --minimal   VMs, weak boxes, servers: git, curl, tmux, screen, vim.
   --full      Workstation: adds Neovim + LSP, Node, fzf, ripgrep, starship.
   --link-only Only link dotfiles; install nothing.
   --yes       Non-interactive; accept every default.
@@ -88,7 +90,7 @@ if [ -z "$TIER" ]; then
     else
         cat <<'EOF'
 
-  1) minimal   VMs, weak boxes, servers: git, curl, tmux, screen, vim (no plugins)
+  1) minimal   VMs, weak boxes, servers: git, curl, tmux, screen, vim
   2) full      Workstation: adds Neovim & LSP, Node, fzf, ripgrep, starship
 
 EOF
@@ -103,13 +105,8 @@ EOF
     fi
 fi
 
-confirm "Link dotfiles into $HOME?" y || DO_LINK=0
-if [ "$DO_PKGS" = 1 ]; then
-    confirm "Install packages for the $TIER tier?" y || DO_PKGS=0
-fi
-
-GIT_NAME=''; GIT_EMAIL=''
-if [ ! -f "$HOME/.gitconfig.local" ] && confirm "Set your git identity?" y; then
+# Asked up front so the install can run unattended.
+if [ ! -f "$HOME/.gitconfig.local" ]; then
     GIT_NAME=$(ask '  git user.name '  "$(git config --global user.name  2>/dev/null || echo 'Ben Cutrell')")
     GIT_EMAIL=$(ask '  git user.email' "$(git config --global user.email 2>/dev/null || echo 'bcutrell13@gmail.com')")
 fi
@@ -134,8 +131,6 @@ apt_list()  { dpkg-query -W -f '${binary:Package}\n'; }
 apt_do()    { sudo apt-get update -qq; sudo apt-get install -y -qq "$@"; }
 brew_list() { brew list --formula; }
 brew_do()   { brew install "$@"; }
-cask_list() { brew list --cask; }
-cask_do()   { brew install --cask "$@"; }
 
 install_neovim_tarball() {
     have nvim && { log "neovim already installed"; return; }
@@ -149,6 +144,7 @@ install_neovim_tarball() {
     curl -fsSL -o "$_tmp/nvim.tar.gz" "$_url" \
         || { rm -rf "$_tmp"; warn "could not fetch $_url -- skipping neovim"; return; }
     sudo rm -rf "/opt/$_asset"
+    sudo mkdir -p /opt /usr/local/bin
     sudo tar -C /opt -xzf "$_tmp/nvim.tar.gz"
     sudo ln -sf "/opt/$_asset/bin/nvim" /usr/local/bin/nvim
     rm -rf "$_tmp"
@@ -178,16 +174,14 @@ install_macos() {
             install_neovim_tarball
             return 0
         fi
+        # Unattended, the installer will not ask for a password; cache sudo first.
+        [ "$ASSUME_YES" = 1 ] && sudo -v && export NONINTERACTIVE=1
         /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
         have brew || die "Homebrew install failed"
     fi
     step "Packages (brew)"
     install_missing "brew formulae" brew_list brew_do \
         git curl tmux screen zsh neovim node ripgrep fzf bat gh starship glow
-
-    if confirm "Install GUI apps (rectangle, postman)?" n; then
-        install_missing "casks" cask_list cask_do rectangle postman
-    fi
 }
 
 install_debian() {
@@ -201,11 +195,9 @@ install_debian() {
         ca-certificates build-essential git curl unzip tmux screen vim zsh ripgrep bat fzf python3
 
     if ! have node; then
-        step "Node.js LTS"
-        if confirm "Install Node LTS from NodeSource?" y; then
-            curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
-            sudo apt-get install -y -qq nodejs
-        fi
+        step "Node.js LTS (NodeSource)"
+        { curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash - \
+            && sudo apt-get install -y -qq nodejs; } || warn "Node install failed -- skipping"
     fi
 
     step "Neovim"
@@ -213,7 +205,7 @@ install_debian() {
 
     if ! have starship; then
         step "Starship"
-        confirm "Install starship prompt?" y && curl -sS https://starship.rs/install.sh | sh -s -- -y
+        curl -sS https://starship.rs/install.sh | sh -s -- -y || warn "starship install failed -- skipping"
     fi
 }
 
@@ -244,25 +236,21 @@ link() {
     log "linked   ~/$2"
 }
 
-if [ "$DO_LINK" = 1 ]; then
-    step "Linking dotfiles ($TIER)"
-    manifest "$TIER" | while read -r src dst; do
-        link "$src" "$dst"
-    done
-    [ -d "$BACKUP" ] && log "backups in $BACKUP"
-fi
+step "Linking dotfiles ($TIER)"
+manifest "$TIER" | while read -r src dst; do
+    link "$src" "$dst"
+done
+[ -d "$BACKUP" ] && log "backups in $BACKUP"
 
 # ---------------------------------------------------------------- git local
 
-if [ -n "$GIT_NAME" ] || [ ! -f "$HOME/.gitconfig.local" ]; then
+if [ ! -f "$HOME/.gitconfig.local" ]; then
     step "Writing ~/.gitconfig.local"
     {
         echo "# Machine-local git settings. Not tracked in the dotfiles repo."
-        if [ -n "$GIT_NAME" ]; then
-            echo "[user]"
-            echo "	name = $GIT_NAME"
-            echo "	email = $GIT_EMAIL"
-        fi
+        echo "[user]"
+        echo "	name = $GIT_NAME"
+        echo "	email = $GIT_EMAIL"
         echo "[credential]"
         if [ "$OS" = macos ]; then
             echo "	helper = osxkeychain"
@@ -278,9 +266,7 @@ echo
 log "Restart your shell (or: exec \$SHELL)"
 if [ "$TIER" = full ]; then
     log "Run nvim -- lazy.nvim installs plugins on first launch; then :checkhealth"
-    log "Updating? See README, Setup > Existing machine, for the editor plugin step"
-else
-    log "vim is configured with no plugins and no network calls"
+    log "Updating? Run :Lazy sync in nvim"
 fi
 log "sh clean.sh doctor   shows what is installed and linked"
 echo

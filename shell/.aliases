@@ -1,5 +1,11 @@
 # Shared by .zshrc and .bashrc: environment first, then aliases.
 export LANG=en_US.UTF-8   # not LC_ALL: it breaks on images without the locale generated
+# Apple Silicon Homebrew sits outside the default PATH, and a login shell's
+# path_helper moves an inherited entry behind /usr/bin.
+case ":$PATH:" in
+    *:/opt/homebrew/bin:*:/usr/bin:*) ;;
+    *) [ -d /opt/homebrew/bin ] && export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH" ;;
+esac
 export PATH="$HOME/.local/bin:$PATH"
 [ -d "$HOME/go/bin" ] && export PATH="$PATH:$HOME/go/bin"
 [ -f "$HOME/.rye/env" ] && . "$HOME/.rye/env"

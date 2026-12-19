@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: sh clean.sh <brew|cache|unlink|doctor|all>
+# Usage: sh clean.sh <cache|unlink|doctor|all>
 set -eu
 
 REPO=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -12,7 +12,6 @@ usage() {
     cat <<'EOF'
 Usage: sh clean.sh <command>
 
-  brew     Uninstall Linuxbrew/Homebrew, strip `brew shellenv` from rc files.
   cache    Show sizes and remove build/tool caches (per-item confirm).
   unlink   Remove every symlink this repo created, restore newest backup.
   doctor   Same report as `setup.sh --check`.
@@ -40,41 +39,6 @@ offer() {
     fi
 }
 
-cmd_brew() {
-    step "Homebrew / Linuxbrew"
-    _prefix=''
-    for p in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew" /opt/homebrew /usr/local/Homebrew; do
-        [ -d "$p" ] && { _prefix=$p; break; }
-    done
-    if [ -z "$_prefix" ]; then
-        log "no brew installation found"
-    else
-        log "found $_prefix ($(size_of "$_prefix" || echo '?'))"
-        case $_prefix in /opt/homebrew|/usr/local/Homebrew)
-            warn "that is a macOS Homebrew prefix -- the full tier depends on it" ;;
-        esac
-        if confirm "Run the official Homebrew uninstaller on $_prefix?" n; then
-            _u=$(mktemp)
-            curl -fsSL -o "$_u" https://raw.githubusercontent.com/Homebrew/install/HEAD/uninstall.sh
-            /bin/bash "$_u" --path="$_prefix" || warn "uninstaller exited non-zero"
-            rm -f "$_u"
-        fi
-    fi
-
-    step "Stripping brew shellenv from rc files"
-    for rc in "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.zprofile"; do
-        [ -f "$rc" ] || continue
-        grep -q 'brew shellenv' "$rc" 2>/dev/null || continue
-        if [ -L "$rc" ]; then
-            warn "$rc is a symlink into the repo -- edit it there, not here"
-            continue
-        fi
-        cp "$rc" "$rc.bak"
-        grep -v 'brew shellenv' "$rc.bak" > "$rc"
-        log "cleaned $rc (original at $rc.bak)"
-    done
-}
-
 cmd_cache() {
     step "Caches"
     offer "$HOME/.cache/pip"                  "pip cache"
@@ -84,7 +48,7 @@ cmd_cache() {
     offer "$HOME/.local/share/nvim/lazy"      "nvim plugins (lazy.nvim)"
     offer "$HOME/.local/share/nvim/mason"     "nvim LSP servers (mason)"
     offer "$HOME/.cache/nvim"                 "nvim cache"
-    offer "$HOME/.vim/plugged"                "vim plugins (vim-plug)"
+    offer "$HOME/.vim/plugged"                "old vim plugins (vim-plug)"
     offer "$HOME/.cache/zsh"                  "zsh init cache"
     offer "$HOME/.cache/bash"                 "bash init cache"
 
@@ -138,7 +102,6 @@ cmd_unlink() {
 }
 
 case "${1:-}" in
-    brew)   cmd_brew ;;
     cache)  cmd_cache ;;
     unlink) cmd_unlink ;;
     doctor) sh "$REPO/setup.sh" --check ;;
